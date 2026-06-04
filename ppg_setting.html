@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PPG信号采集 - 生理信号采集系统</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>♨️</text></svg>">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-color: #1890ff;
+            --secondary-color: #096dd9;
+            --hotspring-blue: #4da6ff;
+            --hotspring-green: #33cc99;
+            --hotspring-teal: #20c997;
+            --warm-gradient: linear-gradient(135deg, #4da6ff, #33cc99);
+            --light-gradient: linear-gradient(135deg, #e6f7ff, #f0fff4);
+            --sidebar-width: 200px;
+            --shadow-sm: 0 4px 6px rgba(0, 0, 0, 0.07);
+            --shadow-md: 0 10px 20px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 20px 40px rgba(0, 0, 0, 0.15);
+            --border-radius: 12px;
+            --transition: all 0.3s ease;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f8fafc;
+            color: #333;
+            line-height: 1.6;
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* 左侧功能栏 */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: linear-gradient(to bottom, #1890ff, #096dd9);
+            padding: 20px 0;
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            box-shadow: 2px 0 10px rgba(0, 0, 0, 0.1);
+            z-index: 1000;
+        }
+
+        .logo {
+            text-align: center;
+            padding: 15px 0;
+            font-size: 22px;
+            font-weight: bold;
+            color: white;
+            margin-bottom: 30px;
+            background-color: rgba(255, 255, 255, 0.1);
+            cursor: pointer;
+            display: block;
+            text-decoration: none;
+        }
+
+        .logo:hover {
+            color: white;
+            text-decoration: none;
+        }
+
+        .nav-menu {
+            padding: 0;
+        }
+
+        .nav-item {
+            margin-bottom: 0;
+        }
+
+        .nav-link {
+            display: flex;
+            align-items: center;
+            padding: 15px 20px;
+            color: rgba(255, 255, 255, 0.9);
+            text-decoration: none;
+            transition: all 0.3s;
+            font-weight: 500;
+            border-radius: 0;
+            gap: 10px;
+        }
+
+        .nav-link:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            text-decoration: none;
+        }
+
+        .nav-link.active {
+            background-color: rgba(255, 255, 255, 0.2);
+            color: #fff;
+            border-right: 3px solid #fff;
+        }
+
+        .nav-link i {
+            font-size: 18px;
+            width: 24px;
+            text-align: center;
+        }
+
+        /* 右侧内容区域 */
+        .main-content {
+            flex: 1;
+            margin-left: var(--sidebar-width);
+            padding: 0;
+        }
+
+        /* 顶部导航栏 */
+        .top-navbar {
+            background: white;
+            padding: 15px 30px;
+            box-shadow: var(--shadow-sm);
+            position: sticky;
+            top: 0;
+            z-index: 999;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            background: var(--warm-gradient);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+        }
+
+        .current-time {
+            background: #f8f9fa;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        /* 内容区域 */
+        .content-wrapper {
+            padding: 30px;
+            background: #f8fafc;
+            min-height: calc(100vh - 70px);
+        }
+
+        /* 页面标题 */
+        .page-header {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 30px;
+            box-shadow: var(--shadow-sm);
+            margin-bottom: 30px;
+        }
+
+        .page-title {
+            font-size: 2rem;
+            color: var(--secondary-color);
+            font-weight: 700;
+            margin-bottom: 10px;
+        }
+
+        .page-subtitle {
+            color: #666;
+            font-size: 1rem;
+        }
+
+        /* 设置卡片 */
+        .settings-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .setting-card {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 30px;
+            box-shadow: var(--shadow-sm);
+            transition: var(--transition);
+        }
+
+        .setting-card:hover {
+            transform: translateY(-5px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .setting-card h3 {
+            color: var(--secondary-color);
+            margin-bottom: 20px;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .setting-card h3 i {
+            color: var(--hotspring-blue);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 12px 15px;
+            border: 2px solid #e8e8e8;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            transition: all 0.3s;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(24, 144, 255, 0.1);
+        }
+
+        .btn-start {
+            width: 100%;
+            padding: 15px;
+            background: var(--warm-gradient);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+
+        .btn-start:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 30px rgba(24, 144, 255, 0.3);
+        }
+
+        /* 波形显示区域 */
+        .waveform-section {
+            background: white;
+            border-radius: var(--border-radius);
+            padding: 30px;
+            box-shadow: var(--shadow-sm);
+            margin-top: 30px;
+        }
+
+        .waveform-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .waveform-title {
+            font-size: 1.3rem;
+            color: var(--secondary-color);
+            font-weight: 600;
+        }
+
+        .waveform-controls {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-control {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-pause {
+            background: #ffc107;
+            color: #333;
+        }
+
+        .btn-pause:hover {
+            background: #e0a800;
+        }
+
+        .btn-stop {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-stop:hover {
+            background: #c82333;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 300px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+        }
+
+        /* 实时数据卡片 */
+        .realtime-data {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .data-item {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .data-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--secondary-color);
+            margin-bottom: 5px;
+        }
+
+        .data-label {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 992px) {
+            .sidebar {
+                width: 70px;
+                padding: 20px 0;
+            }
+
+            .logo span {
+                display: none;
+            }
+
+            .nav-link span {
+                display: none;
+            }
+
+            .nav-link i {
+                margin-right: 0;
+                font-size: 20px;
+            }
+
+            .main-content {
+                margin-left: 70px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .content-wrapper {
+                padding: 20px;
+            }
+
+            .settings-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- 左侧功能栏 -->
+    <div class="sidebar">
+        <a href="index.html" class="logo">生理信号采集系统</a>
+
+        <div class="nav-menu">
+            <div class="nav-item">
+                <a href="index.html" class="nav-link">
+                   <i>📊</i> 首页
+                </a>
+            </div>
+            <div class="nav-item">
+                <a href="#" class="nav-link active">
+                    <i>💓</i>
+                    <span>PPG信号采集</span>
+                </a>
+            </div>
+
+             <div class="nav-item">
+                <a href="user.html" class="nav-link">
+                     <i>👥</i>
+                    <span>用户历史查询</span>
+                </a>
+            </div>
+
+            <div class="nav-item">
+                <a href="model.html" class="nav-link">
+                    <i>🔮</i>
+                    <span>睡眠质量分析</span>
+                </a>
+            </div>
+
+            <div class="nav-item">
+                <a href="rppg.html" class="nav-link">
+                   <i>📷</i>
+                    <span>rPPG采集</span>
+                </a>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- 右侧主内容 -->
+    <div class="main-content">
+        <!-- 顶部导航 -->
+        <div class="top-navbar">
+            <h1 style="color: var(--secondary-color); font-weight: 700;">PPG信号采集</h1>
+            <div class="user-info">
+                <div class="current-time" id="current-time"></div>
+                <div class="user-avatar">用户</div>
+            </div>
+        </div>
+
+        <!-- 内容区域 -->
+        <div class="content-wrapper">
+            <!-- 页面标题 -->
+            <div class="page-header">
+                <h1 class="page-title">PPG信号采集设置</h1>
+                <p class="page-subtitle">配置PPG信号采集参数，开始温泉环境下的生理信号监测</p>
+            </div>
+
+            <!-- 设置卡片 -->
+            <div class="settings-grid">
+                <div class="setting-card">
+                    <h3><i class="fas fa-user"></i> 用户信息</h3>
+                    <div class="form-group">
+                        <label for="userName">姓名</label>
+                        <input type="text" id="userName" class="form-control" placeholder="请输入姓名">
+                    </div>
+                    <div class="form-group">
+                        <label for="userAge">年龄</label>
+                        <input type="number" id="userAge" class="form-control" placeholder="请输入年龄">
+                    </div>
+                    <div class="form-group">
+                        <label for="userGender">性别</label>
+                        <select id="userGender" class="form-control">
+                            <option value="">请选择</option>
+                            <option value="男">男</option>
+                            <option value="女">女</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="setting-card">
+                    <h3><i class="fas fa-cog"></i> 采集参数</h3>
+                    <div class="form-group">
+                        <label for="deviceId">设备ID</label>
+                        <input type="text" id="deviceId" class="form-control" placeholder="如：SL2025001">
+                    </div>
+                    <div class="form-group">
+                        <label for="sampleRate">采样率 (Hz)</label>
+                        <input type="number" id="sampleRate" class="form-control" value="100" placeholder="100">
+                    </div>
+                    <div class="form-group">
+                        <label for="duration">采集时长 (分钟)</label>
+                        <input type="number" id="duration" class="form-control" value="15" placeholder="15">
+                    </div>
+                </div>
+            </div>
+
+            <!-- 开始采集按钮 -->
+            <div style="text-align: center; margin: 30px 0;">
+                <button class="btn-start" id="startBtn" onclick="startCollection()">
+                    <i class="fas fa-play"></i> 开始采集
+                </button>
+            </div>
+
+            <!-- 波形显示区域 -->
+            <div class="waveform-section" id="waveformSection" style="display: none;">
+                <div class="waveform-header">
+                    <h3 class="waveform-title">实时波形显示</h3>
+                    <div class="waveform-controls">
+                        <button class="btn-control btn-pause" onclick="togglePause()">
+                            <i class="fas fa-pause"></i> 暂停
+                        </button>
+                        <button class="btn-control btn-stop" onclick="stopCollection()">
+                            <i class="fas fa-stop"></i> 停止
+                        </button>
+                    </div>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="ppgChart"></canvas>
+                </div>
+
+                <!-- 实时数据 -->
+                <div class="realtime-data">
+                    <div class="data-item">
+                        <div class="data-value" id="heartRate">72</div>
+                        <div class="data-label">心率 (bpm)</div>
+                    </div>
+                    <div class="data-item">
+                        <div class="data-value" id="spo2">98</div>
+                        <div class="data-label">血氧 (%)</div>
+                    </div>
+                    <div class="data-item">
+                        <div class="data-value" id="signalQuality">95</div>
+                        <div class="data-label">信号质量 (%)</div>
+                    </div>
+                    <div class="data-item">
+                        <div class="data-value" id="elapsedTime">00:00</div>
+                        <div class="data-label">已采集时间</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 更新时间
+        function updateCurrentTime() {
+            const now = new Date();
+            const options = {
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric',
+                weekday: 'long',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            };
+            document.getElementById('current-time').textContent = now.toLocaleDateString('zh-CN', options);
+        }
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            updateCurrentTime();
+            setInterval(updateCurrentTime, 1000);
+        });
+
+        // 波形图表
+        let ppgChart = null;
+        let isCollecting = false;
+        let isPaused = false;
+        let startTime = null;
+        let dataPoints = [];
+
+        // 开始采集
+        function startCollection() {
+            const userName = document.getElementById('userName').value;
+            const userAge = document.getElementById('userAge').value;
+            const deviceId = document.getElementById('deviceId').value;
+
+            if (!userName || !userAge || !deviceId) {
+                alert('请填写完整的用户信息和设备ID');
+                return;
+            }
+
+            // 显示波形区域
+            document.getElementById('waveformSection').style.display = 'block';
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('startBtn').innerHTML = '<i class="fas fa-spinner fa-spin"></i> 采集中...';
+
+            // 初始化图表
+            initChart();
+
+            // 开始采集
+            isCollecting = true;
+            isPaused = false;
+            startTime = Date.now();
+            dataPoints = [];
+
+            // 模拟数据采集
+            simulateDataCollection();
+        }
+
+        // 初始化图表
+        function initChart() {
+            const ctx = document.getElementById('ppgChart').getContext('2d');
+
+            if (ppgChart) {
+                ppgChart.destroy();
+            }
+
+            ppgChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        label: 'PPG信号',
+                        data: [],
+                        borderColor: '#1890ff',
+                        backgroundColor: 'rgba(24, 144, 255, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            display: true,
+                            title: {
+                                display: true,
+                                text: '时间 (秒)'
+                            }
+                        },
+                        y: {
+                            display: true,
+                            title: {
+                                display: true,
+                                text: 'PPG值'
+                            },
+                            min: 400,
+                            max: 600
+                        }
+                    },
+                    animation: {
+                        duration: 0
+                    }
+                }
+            });
+        }
+
+        // 模拟数据采集
+        function simulateDataCollection() {
+            if (!isCollecting) return;
+
+            if (!isPaused) {
+                // 生成模拟PPG数据
+                const time = (Date.now() - startTime) / 1000;
+                const ppgValue = 500 + 50 * Math.sin(time * 2) + 20 * Math.sin(time * 5) + Math.random() * 10;
+
+                // 添加数据点
+                dataPoints.push({
+                    time: time.toFixed(1),
+                    value: ppgValue.toFixed(2)
+                });
+
+                // 保持最近100个点
+                if (dataPoints.length > 100) {
+                    dataPoints.shift();
+                }
+
+                // 更新图表
+                updateChart();
+
+                // 更新实时数据
+                updateRealtimeData(time);
+            }
+
+            // 继续采集
+            setTimeout(simulateDataCollection, 100);
+        }
+
+        // 更新图表
+        function updateChart() {
+            if (!ppgChart) return;
+
+            ppgChart.data.labels = dataPoints.map(d => d.time);
+            ppgChart.data.datasets[0].data = dataPoints.map(d => parseFloat(d.value));
+            ppgChart.update();
+        }
+
+        // 更新实时数据
+        function updateRealtimeData(time) {
+            // 模拟心率变化
+            const heartRate = 72 + Math.floor(Math.random() * 5) - 2;
+            document.getElementById('heartRate').textContent = heartRate;
+
+            // 模拟血氧变化
+            const spo2 = 98 + Math.floor(Math.random() * 3) - 1;
+            document.getElementById('spo2').textContent = spo2;
+
+            // 模拟信号质量
+            const signalQuality = 95 + Math.floor(Math.random() * 5) - 2;
+            document.getElementById('signalQuality').textContent = signalQuality;
+
+            // 更新已采集时间
+            const minutes = Math.floor(time / 60);
+            const seconds = Math.floor(time % 60);
+            document.getElementById('elapsedTime').textContent =
+                `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        // 暂停/继续
+        function togglePause() {
+            isPaused = !isPaused;
+            const btn = document.querySelector('.btn-pause');
+            if (isPaused) {
+                btn.innerHTML = '<i class="fas fa-play"></i> 继续';
+            } else {
+                btn.innerHTML = '<i class="fas fa-pause"></i> 暂停';
+            }
+        }
+
+        // 停止采集
+        function stopCollection() {
+            isCollecting = false;
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('startBtn').innerHTML = '<i class="fas fa-play"></i> 开始采集';
+            alert('采集已完成！');
+        }
+    </script>
+</body>
+</html>
